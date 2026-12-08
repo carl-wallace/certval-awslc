@@ -31,8 +31,8 @@ use certval_cms::{
     CmsEnvironment, ContentEncryptionAlgorithm, ContentEncryptionOutput, ContentParameters,
     DecryptContent, EncryptContent, EncryptKem, EncryptKeyAgreement, EncryptKeyTransport, Error,
     GcmParameters, KdfAlgorithm, KemOutput, KeyAgreeOutput, KeyAgreementAlgorithm,
-    KeyTransportAlgorithm, KeyWrapAlgorithm, RecipientCredential, Result, SigningCredential,
-    SigningKey,
+    KeyTransportAlgorithm, KeyTransportOutput, KeyWrapAlgorithm, RecipientCredential, Result,
+    SigningCredential, SigningKey,
 };
 use const_oid::{
     db::{
@@ -247,7 +247,7 @@ impl EncryptKeyTransport for AwsLcCrypto {
         alg: KeyTransportAlgorithm,
         spki: &SubjectPublicKeyInfoOwned,
         cek: &[u8],
-    ) -> Result<Vec<u8>> {
+    ) -> Result<KeyTransportOutput> {
         if spki.algorithm.oid != RSA_ENCRYPTION {
             return Err(Error::Unrecognized);
         }
@@ -264,7 +264,9 @@ impl EncryptKeyTransport for AwsLcCrypto {
         .map_err(|_| declined("perform key transport"))?;
         output.truncate(written);
         trace!("AWS-LC performed key transport with {alg:?}");
-        Ok(output)
+        Ok(KeyTransportOutput {
+            encrypted_key: output,
+        })
     }
 }
 
