@@ -10,7 +10,7 @@ content encryption, key transport, key agreement, KEM and signing go through AWS
 license = "Apache-2.0 OR MIT"
 repository = "https://github.com/carl-wallace/certval-awslc"
 categories = ["cryptography"]
-keywords = ["x509", "certval", "aws-lc", "fips"]
+keywords = ["x509", "certval", "aws-lc", "fips", "pqc"]
 readme = "README.md"
 edition = "2021"
 rust-version = "1.89"
