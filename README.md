@@ -111,7 +111,7 @@ env.populate_software();
 | Key transport | RSAES-PKCS1-v1_5, RSAES-OAEP with SHA-1/256/384/512 |
 | Key agreement | ephemeral-static ECDH on P-256, P-384 and P-521; the X9.63 KDF (SHA-256/384/512) and AES-128/256 key wrap by certval-cms |
 | KEM | ML-KEM-512/768/1024 with HKDF (SHA-256/384/512) and AES-128/256 key wrap |
-| Signing | RSA PKCS #1 v1.5 and RSASSA-PSS with SHA-256/384/512; ECDSA P-256 with SHA-256, P-384 with SHA-384, P-521 with SHA-256/384/512 |
+| Signing | RSA PKCS #1 v1.5 and RSASSA-PSS with SHA-256/384/512; ECDSA P-256 with SHA-256, P-384 with SHA-384, P-521 with SHA-256/384/512; pure ML-DSA-44/65/87 |
 
 What AWS-LC does not offer is declined, and the next implementation registered answers it:
 
@@ -124,7 +124,8 @@ What AWS-LC does not offer is declined, and the next implementation registered a
 - **An ML-KEM private key holding only the seed.** `AwsLcRecipientKey` needs the expanded key, alone
   or with the seed (RFC 9935). AWS-LC reads the seed form, but aws-lc-rs has no constructor that
   takes it.
-- **ML-DSA signing**, which this provider does not yet do.
+- **ECDSA with another hash for the curve**, such as P-256 with SHA-384: aws-lc-rs has signing
+  algorithms for the pairings in the table only.
 
 ## Testing
 

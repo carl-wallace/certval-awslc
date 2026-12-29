@@ -2,6 +2,11 @@
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html), except that
 an increase to the minimum supported Rust version is not treated as a breaking change.
 
+## [0.1.0-rc.3] - 2026-12-29
+
+`AwsLcKey` and `AwsLcSigningKey` take ML-DSA-44, -65 and -87 private keys, as PKCS #8 holding the
+seed, the expanded key or both, and sign with pure ML-DSA.
+
 ## [0.1.0-rc.2] - 2026-12-08
 
 Requires certval-cms 0.1.0-rc.3 and certval 0.2.0-rc.5. `EncryptKeyTransport` returns certval-cms's

@@ -1,6 +1,6 @@
 [package]
 name = "certval-awslc"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 description = """
 AWS-LC crypto provider for certval. Performs message digest calculation and certificate signature
 verification with AWS-LC through aws-lc-rs, including its FIPS-validated build, so certification

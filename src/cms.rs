@@ -25,7 +25,10 @@ use aws_lc_rs::rsa::{
     Pkcs1PublicEncryptingKey, PrivateDecryptingKey, PublicEncryptingKey, OAEP_SHA1_MGF1SHA1,
     OAEP_SHA256_MGF1SHA256, OAEP_SHA384_MGF1SHA384, OAEP_SHA512_MGF1SHA512,
 };
-use aws_lc_rs::signature::{self, EcdsaKeyPair, EcdsaSigningAlgorithm, KeyPair, RsaKeyPair};
+use aws_lc_rs::signature::{
+    self, EcdsaKeyPair, EcdsaSigningAlgorithm, KeyPair, PqdsaKeyPair, PqdsaSigningAlgorithm,
+    RsaKeyPair,
+};
 use certval_cms::{
     cek_from_ecdh_secret, content_decryption_parameters, kem_other_info, wrap_with_ecdh_secret,
     CmsEnvironment, ContentEncryptionAlgorithm, ContentEncryptionOutput, ContentParameters,
@@ -37,6 +40,7 @@ use certval_cms::{
 use const_oid::{
     db::{
         fips203::{ID_ALG_ML_KEM_1024, ID_ALG_ML_KEM_512, ID_ALG_ML_KEM_768},
+        fips204::{ID_ML_DSA_44, ID_ML_DSA_65, ID_ML_DSA_87},
         rfc5912::{
             ECDSA_WITH_SHA_256, ECDSA_WITH_SHA_384, ECDSA_WITH_SHA_512, ID_EC_PUBLIC_KEY, ID_MGF_1,
             ID_RSASSA_PSS, ID_SHA_256, ID_SHA_384, ID_SHA_512, RSA_ENCRYPTION, SECP_256_R_1,
@@ -585,6 +589,7 @@ impl RecipientCredential for AwsLcRecipientKey {
 enum SigningKeyMaterial {
     Rsa(RsaKeyPair),
     Ecdsa(Zeroizing<Vec<u8>>, ObjectIdentifier),
+    MlDsa(PqdsaKeyPair, ObjectIdentifier),
 }
 
 /// A [`SigningKey`] whose private key AWS-LC holds, with no certificate: e.g. a key signing its own
@@ -595,7 +600,8 @@ pub struct AwsLcKey {
 }
 
 impl AwsLcKey {
-    /// A key for the PKCS #8 (RFC 5958) private key `der`: RSA, or EC on P-256, P-384 or P-521.
+    /// A key for the PKCS #8 (RFC 5958) private key `der`: RSA, EC on P-256, P-384 or P-521, or
+    /// ML-DSA-44, -65 or -87, as a seed, an expanded key or both (RFC 9881).
     pub fn from_pkcs8_der(der: &[u8]) -> Result<Self> {
         let info = pkcs8::PrivateKeyInfoRef::from_der(der)?;
         let (algorithm, public, key) = match info.algorithm.oid {
@@ -633,6 +639,16 @@ impl AwsLcKey {
                     SigningKeyMaterial::Ecdsa(Zeroizing::new(der.to_vec()), curve),
                 )
             }
+            oid @ (ID_ML_DSA_44 | ID_ML_DSA_65 | ID_ML_DSA_87) => {
+                let key =
+                    PqdsaKeyPair::from_pkcs8(ml_dsa_signing(oid), der).map_err(refused_key)?;
+                let public = key.public_key().as_ref().to_vec();
+                let algorithm = AlgorithmIdentifierOwned {
+                    oid,
+                    parameters: None,
+                };
+                (algorithm, public, SigningKeyMaterial::MlDsa(key, oid))
+            }
             _ => return Err(Error::Unrecognized),
         };
         Ok(Self {
@@ -662,6 +678,16 @@ impl AwsLcKey {
                     .map_err(|_| Error::Crypto(String::from("signing failed")))?
                     .as_ref()
                     .to_vec()
+            }
+            SigningKeyMaterial::MlDsa(key, oid) => {
+                // Pure ML-DSA's signature algorithm is the key's own identifier, without parameters.
+                if alg.oid != *oid || alg.parameters.is_some() {
+                    return Err(Error::Unrecognized);
+                }
+                let mut signature = vec![0u8; key.algorithm().signature_len()];
+                key.sign(message, &mut signature)
+                    .map_err(|_| Error::Crypto(String::from("signing failed")))?;
+                signature
             }
         };
         trace!("AWS-LC signed with {}", alg.oid);
@@ -714,8 +740,8 @@ fn check_certificates_key(
 
 /// A [`SigningCredential`] whose private key AWS-LC holds: RSA PKCS #1 v1.5 or RSASSA-PSS (salt the
 /// length of the hash) with SHA-256, -384 or -512, and ECDSA with the curve and hash pairings
-/// AWS-LC offers: P-256 with SHA-256, P-384 with SHA-384, and P-521 with SHA-256, -384 or -512.
-/// An [`AwsLcKey`] with its certificate.
+/// AWS-LC offers: P-256 with SHA-256, P-384 with SHA-384, and P-521 with SHA-256, -384 or -512;
+/// and pure ML-DSA-44, -65 and -87. An [`AwsLcKey`] with its certificate.
 pub struct AwsLcSigningKey {
     certificate: Certificate,
     key: AwsLcKey,
@@ -746,6 +772,15 @@ fn ecdsa_signing(
         (SECP_521_R_1, ECDSA_WITH_SHA_384) => Some(&signature::ECDSA_P521_SHA384_ASN1_SIGNING),
         (SECP_521_R_1, ECDSA_WITH_SHA_512) => Some(&signature::ECDSA_P521_SHA512_ASN1_SIGNING),
         _ => None,
+    }
+}
+
+/// AWS-LC's signing algorithm for an ML-DSA parameter set; `oid` is one of the three.
+fn ml_dsa_signing(oid: ObjectIdentifier) -> &'static PqdsaSigningAlgorithm {
+    match oid {
+        ID_ML_DSA_44 => &signature::ML_DSA_44_SIGNING,
+        ID_ML_DSA_65 => &signature::ML_DSA_65_SIGNING,
+        _ => &signature::ML_DSA_87_SIGNING,
     }
 }
 
