@@ -4,8 +4,8 @@ an increase to the minimum supported Rust version is not treated as a breaking c
 
 ## [0.1.0-rc.3] - 2026-12-29
 
-`AwsLcKey` and `AwsLcSigningKey` take ML-DSA-44, -65 and -87 private keys, as PKCS #8 holding the
-seed, the expanded key or both, and sign with pure ML-DSA.
+`AwsLcKey` and `AwsLcSigningKey` can now use ML-DSA-44, -65 and -87 private keys, as PKCS #8 holding
+the seed, the expanded key or both, and sign with pure ML-DSA.
 
 ## [0.1.0-rc.2] - 2026-12-08
 
